@@ -1,0 +1,38 @@
+{
+  "name": "purplelab-provider-plugin",
+  "version": "1.0.0",
+  "description": "Claude MCP server plugin for accessing PurpleLab provider data",
+  "main": "dist/index.js",
+  "bin": {
+    "purplelab-provider-plugin": "dist/index.js",
+    "purplelab-setup": "dist/setup.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "setup": "node dist/setup.js",
+    "login": "node dist/setup.js login",
+    "logout": "node dist/setup.js logout",
+    "status": "node dist/setup.js status",
+    "dev": "tsc --watch"
+  },
+  "keywords": [
+    "claude",
+    "mcp",
+    "purplelab",
+    "healthcare",
+    "provider-data"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
