@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Top US Health Systems</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root {
+    --fg: #1a1a1a;
+    --muted: #666;
+    --line: #e2e2e2;
+    --bg: #fafaf7;
+    --accent: #2a5a9c;
+    --hover: #f0f4fa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    margin: 0;
+    color: var(--fg);
+    background: var(--bg);
+  }
+  header {
+    padding: 16px 24px;
+    background: white;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+  }
+  h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  .stats { display: flex; gap: 24px; color: var(--muted); font-size: 13px; }
+  .stat-num { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .controls { display: flex; gap: 8px; flex: 1; justify-content: flex-end; flex-wrap: wrap; }
+  input, select {
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font-size: 13px;
+    background: white;
+  }
+  input[type="search"] { min-width: 220px; }
+  main { padding: 0; }
+  .table-wrap { overflow-x: auto; background: white; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    white-space: nowrap;
+    vertical-align: top;
+  }
+  th {
+    background: #f7f7f3;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+  th:hover { background: var(--hover); }
+  th .arrow { color: var(--accent); margin-left: 4px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tbody tr:hover { background: var(--hover); }
+  td.system { font-weight: 500; max-width: 280px; white-space: normal; }
+  td.notes { max-width: 360px; white-space: normal; color: var(--muted); font-size: 12px; }
+  td.source { max-width: 200px; white-space: normal; color: var(--muted); font-size: 12px; }
+  .empty { padding: 48px; text-align: center; color: var(--muted); }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .pill {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 10px;
+    font-size: 11px;
+    background: #eee;
+    color: #444;
+  }
+  .pill.nonprofit { background: #e6f0e6; color: #2a6a2a; }
+  .pill.for-profit { background: #f3e2e2; color: #8a3a3a; }
+  .pill.public, .pill.government { background: #e2eaf3; color: #2a4e8a; }
+  .pill.academic { background: #f0e6f3; color: #5a3a7a; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Top US Health Systems</h1>
+  <div class="stats" id="stats"></div>
+  <div class="controls">
+    <input type="search" id="q" placeholder="Search name / city / state…" />
+    <select id="state"><option value="">All states</option></select>
+    <select id="ownership"><option value="">All ownership</option></select>
+  </div>
+</header>
+<main>
+  <div class="table-wrap">
+    <table id="tbl">
+      <thead><tr id="head"></tr></thead>
+      <tbody id="body"></tbody>
+    </table>
+    <div class="empty" id="empty" hidden>No matching systems.</div>
+  </div>
+</main>
+
+<script>
+const COLUMNS = [
+  { key: "rank",                    label: "#",          type: "int",     cls: "num" },
+  { key: "system_name",             label: "System",     type: "str",     cls: "system" },
+  { key: "hq_city",                 label: "City",       type: "str" },
+  { key: "hq_state",                label: "State",      type: "str" },
+  { key: "ownership_type",          label: "Ownership",  type: "str",     render: v => v ? `<span class="pill ${v}">${v}</span>` : "" },
+  { key: "num_acute_hospitals",     label: "Acute hosp.",type: "int",     cls: "num" },
+  { key: "total_hospitals",         label: "Total hosp.",type: "int",     cls: "num" },
+  { key: "staffed_beds",            label: "Beds",       type: "int",     cls: "num", render: fmtInt },
+  { key: "net_patient_revenue_usd", label: "NPR (USD)",  type: "int",     cls: "num", render: fmtUsd },
+  { key: "employees",               label: "Employees",  type: "int",     cls: "num", render: fmtInt },
+  { key: "website",                 label: "Web",        type: "str",     render: v => v ? `<a href="${escapeAttr(v)}" target="_blank" rel="noopener">↗</a>` : "" },
+  { key: "notes",                   label: "Notes",      type: "str",     cls: "notes" },
+  { key: "source",                  label: "Source",     type: "str",     cls: "source" },
+];
+
+let rows = [];
+let sortKey = "rank";
+let sortDir = 1;
+
+function fmtInt(v) {
+  const n = Number(v);
+  return Number.isFinite(n) && v !== "" ? n.toLocaleString("en-US") : "";
+}
+function fmtUsd(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n) || v === "") return "";
+  if (n >= 1e9) return `$${(n / 1e9).toFixed(1)}B`;
+  if (n >= 1e6) return `$${(n / 1e6).toFixed(0)}M`;
+  return `$${n.toLocaleString("en-US")}`;
+}
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+function escapeAttr(s) { return escapeHtml(s); }
+
+function parseCSV(text) {
+  const out = [];
+  let row = [], cell = "", i = 0, inQ = false;
+  while (i < text.length) {
+    const c = text[i];
+    if (inQ) {
+      if (c === '"' && text[i+1] === '"') { cell += '"'; i += 2; continue; }
+      if (c === '"') { inQ = false; i++; continue; }
+      cell += c; i++;
+    } else {
+      if (c === '"') { inQ = true; i++; continue; }
+      if (c === ',') { row.push(cell); cell = ""; i++; continue; }
+      if (c === '\r') { i++; continue; }
+      if (c === '\n') { row.push(cell); out.push(row); row = []; cell = ""; i++; continue; }
+      cell += c; i++;
+    }
+  }
+  if (cell.length || row.length) { row.push(cell); out.push(row); }
+  if (!out.length) return [];
+  const headers = out[0];
+  return out.slice(1).filter(r => r.length === headers.length).map(r => {
+    const o = {};
+    headers.forEach((h, idx) => { o[h] = r[idx]; });
+    return o;
+  });
+}
+
+function renderHead() {
+  const head = document.getElementById("head");
+  head.innerHTML = COLUMNS.map(c => {
+    const arrow = sortKey === c.key ? `<span class="arrow">${sortDir > 0 ? "▲" : "▼"}</span>` : "";
+    return `<th class="${c.cls || ""}" data-key="${c.key}">${c.label}${arrow}</th>`;
+  }).join("");
+  head.querySelectorAll("th").forEach(th => {
+    th.addEventListener("click", () => {
+      const k = th.dataset.key;
+      if (sortKey === k) sortDir *= -1;
+      else { sortKey = k; sortDir = 1; }
+      render();
+    });
+  });
+}
+
+function compare(a, b, type) {
+  const av = a, bv = b;
+  if (type === "int") {
+    const an = av === "" || av == null ? null : Number(av);
+    const bn = bv === "" || bv == null ? null : Number(bv);
+    if (an == null && bn == null) return 0;
+    if (an == null) return 1;
+    if (bn == null) return -1;
+    return an - bn;
+  }
+  return String(av || "").localeCompare(String(bv || ""));
+}
+
+function applyFilters(data) {
+  const q = document.getElementById("q").value.trim().toLowerCase();
+  const st = document.getElementById("state").value;
+  const own = document.getElementById("ownership").value;
+  return data.filter(r => {
+    if (st && r.hq_state !== st) return false;
+    if (own && r.ownership_type !== own) return false;
+    if (q) {
+      const hay = [r.system_name, r.hq_city, r.hq_state, r.parent_org, r.notes].join(" ").toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function renderStats(data) {
+  const totalNpr = data.reduce((s, r) => s + (Number(r.net_patient_revenue_usd) || 0), 0);
+  const totalBeds = data.reduce((s, r) => s + (Number(r.staffed_beds) || 0), 0);
+  const totalAcute = data.reduce((s, r) => s + (Number(r.num_acute_hospitals) || 0), 0);
+  document.getElementById("stats").innerHTML = `
+    <div><span class="stat-num">${data.length.toLocaleString()}</span> systems</div>
+    <div><span class="stat-num">${totalAcute.toLocaleString()}</span> acute hospitals</div>
+    <div><span class="stat-num">${totalBeds.toLocaleString()}</span> beds</div>
+    <div><span class="stat-num">${fmtUsd(totalNpr)}</span> aggregate NPR</div>
+  `;
+}
+
+function render() {
+  const filtered = applyFilters(rows);
+  const col = COLUMNS.find(c => c.key === sortKey) || COLUMNS[0];
+  const sorted = [...filtered].sort((a, b) => sortDir * compare(a[sortKey], b[sortKey], col.type));
+  renderHead();
+  const body = document.getElementById("body");
+  body.innerHTML = sorted.map(r =>
+    "<tr>" + COLUMNS.map(c => {
+      const v = r[c.key] ?? "";
+      const html = c.render ? c.render(v, r) : escapeHtml(v);
+      return `<td class="${c.cls || ""}">${html}</td>`;
+    }).join("") + "</tr>"
+  ).join("");
+  document.getElementById("empty").hidden = sorted.length > 0;
+  renderStats(filtered);
+}
+
+function uniqueSorted(values) {
+  return [...new Set(values.filter(Boolean))].sort();
+}
+
+async function load() {
+  let text;
+  try {
+    const resp = await fetch("/data/top_health_systems.csv", { cache: "no-store" });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    text = await resp.text();
+  } catch (e) {
+    document.getElementById("empty").hidden = false;
+    document.getElementById("empty").textContent =
+      "Could not load data/top_health_systems.csv — run scripts/build_health_systems.py first.";
+    renderHead();
+    return;
+  }
+  rows = parseCSV(text);
+  const stateSel = document.getElementById("state");
+  uniqueSorted(rows.map(r => r.hq_state)).forEach(s => {
+    stateSel.insertAdjacentHTML("beforeend", `<option value="${escapeAttr(s)}">${escapeHtml(s)}</option>`);
+  });
+  const ownSel = document.getElementById("ownership");
+  uniqueSorted(rows.map(r => r.ownership_type)).forEach(s => {
+    ownSel.insertAdjacentHTML("beforeend", `<option value="${escapeAttr(s)}">${escapeHtml(s)}</option>`);
+  });
+  ["q", "state", "ownership"].forEach(id => {
+    document.getElementById(id).addEventListener("input", render);
+  });
+  render();
+}
+
+load();
+</script>
+</body>
+</html>
