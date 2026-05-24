@@ -8,12 +8,22 @@ at least one acute care hospital), ranked by net patient revenue.
 ```
 scripts/
   build_health_systems.py   # queries Perplexity sonar-reasoning-pro in chunks
+  scrape_system.py          # ScrapingBee + Claude one-shot system snapshot → YAML
   viewer.py                 # stdlib HTTP server for the browser UI
 web/
   index.html                # sortable / filterable table, summary stats
 data/
   top_health_systems.csv    # consolidated output (written by the builder)
-  raw/                      # per-chunk raw JSON responses (cache for --resume)
+  systems/<slug>.yaml       # per-system versioned snapshots (written by scrape_system.py)
+  raw/                      # per-chunk JSON + raw HTML responses
+```
+
+## Requirements
+
+Python 3.10+ with `pyyaml` for the scraper:
+
+```bash
+pip install -r requirements.txt
 ```
 
 ## Build the list (run on the Mac Mini)
@@ -40,6 +50,30 @@ Useful flags:
 Output:
 - `data/raw/chunk_0001_0050.json`, `chunk_0051_0100.json`, … — raw responses
 - `data/top_health_systems.csv` — deduped consolidated CSV
+
+## Snapshot a single system (ScrapingBee + Claude)
+
+```bash
+mini-vault run python3 scripts/scrape_system.py --url https://hcahealthcare.com
+```
+
+Required env: `SCRAPINGBEE_API_KEY`, `ANTHROPIC_API_KEY` (add the ScrapingBee
+key to mini-vault if not already there).
+
+Pipeline per run:
+1. ScrapingBee fetches the home page; Claude finds the leadership / facilities /
+   newsroom URLs and infers HQ + ownership signal.
+2. ScrapingBee fetches each child page (facilities page defaults to JS render
+   since most are interactive maps).
+3. Claude Haiku 4.5 extracts structured executives, facilities (every type,
+   not only acute-care), and news from the last 180 days tagged with
+   opening / closing / acquisition / divestiture / leadership-change / etc.
+4. Output is written to `data/systems/<slug>.yaml` for git versioning.
+
+Re-run on a schedule to get a change feed: `git diff data/systems/<slug>.yaml`
+surfaces exec turnover, facility openings/closings, and new M&A press releases.
+
+Raw scraped HTML is cached under `data/raw/scrape/` (gitignored) for debugging.
 
 ## View the results
 
