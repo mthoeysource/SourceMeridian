@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Realms of the Meridian</title>
+  <meta name="description" content="An Ultima-style tile RPG for iPhone. A single-player quest of virtue, exploration and turn-based combat." />
+
+  <!-- PWA / iOS home-screen support -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#0b0e1a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Meridian" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="icons/icon-192.png" />
+
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Title screen -->
+    <section id="title-screen" class="screen active">
+      <div class="title-inner">
+        <h1 class="game-title">Realms of the<br /><span>Meridian</span></h1>
+        <p class="tagline">An Ultima-style quest of virtue</p>
+        <div class="title-buttons">
+          <button id="btn-continue" class="menu-btn" hidden>Continue Quest</button>
+          <button id="btn-new" class="menu-btn">New Quest</button>
+          <button id="btn-help" class="menu-btn ghost">How to Play</button>
+        </div>
+        <p class="credit">Original game &middot; not affiliated with Ultima&trade; or EA</p>
+      </div>
+    </section>
+
+    <!-- Help overlay -->
+    <section id="help-screen" class="screen">
+      <div class="panel">
+        <h2>How to Play</h2>
+        <ul class="help-list">
+          <li><b>Move</b> — use the on-screen D-pad (or arrow keys / WASD).</li>
+          <li><b>A button</b> — talk to a neighbour, search, or enter a place you stand beside.</li>
+          <li><b>B button</b> — open your journal (stats &amp; items).</li>
+          <li><b>Combat</b> — step into a monster to attack. Fights are turn-based.</li>
+          <li><b>Virtue</b> — helping folk and winning honest fights raises your Avatarhood.</li>
+          <li><b>Saving</b> — your quest auto-saves. Reopen any time to continue.</li>
+        </ul>
+        <button id="btn-help-back" class="menu-btn">Back</button>
+      </div>
+    </section>
+
+    <!-- Main game -->
+    <section id="game-screen" class="screen">
+      <header id="hud">
+        <div class="hud-item"><span class="hud-label">HP</span><span id="hud-hp">30/30</span></div>
+        <div class="hud-item"><span class="hud-label">LV</span><span id="hud-lv">1</span></div>
+        <div class="hud-item"><span class="hud-label">GP</span><span id="hud-gp">0</span></div>
+        <div class="hud-item"><span class="hud-label">FOOD</span><span id="hud-food">100</span></div>
+        <div class="hud-item"><span class="hud-label">AVATAR</span><span id="hud-virtue">0</span></div>
+      </header>
+
+      <div id="viewport">
+        <canvas id="map-canvas"></canvas>
+        <div id="message-log" aria-live="polite"></div>
+      </div>
+
+      <div id="controls">
+        <div class="dpad">
+          <button class="dbtn up" data-dir="up" aria-label="Move up">▲</button>
+          <button class="dbtn left" data-dir="left" aria-label="Move left">◀</button>
+          <button class="dbtn center" disabled>◆</button>
+          <button class="dbtn right" data-dir="right" aria-label="Move right">▶</button>
+          <button class="dbtn down" data-dir="down" aria-label="Move down">▼</button>
+        </div>
+        <div class="action-buttons">
+          <button id="btn-a" class="abtn" aria-label="Action">A</button>
+          <button id="btn-b" class="abtn b" aria-label="Journal">B</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Modal (dialog / combat / journal) -->
+    <div id="modal" class="modal hidden">
+      <div class="modal-box">
+        <h3 id="modal-title"></h3>
+        <div id="modal-body"></div>
+        <div id="modal-actions"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/game.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
